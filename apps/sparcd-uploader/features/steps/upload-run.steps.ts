@@ -596,6 +596,13 @@ Then(
   },
 );
 
+// Java parses these columns as numbers and throws on a blank one.
+Then('the Java app can read every row of the observations table', async ({ app }) => {
+  for (const row of writtenCsvRows(app, 'observations.csv')) {
+    expect([row[9], row[10], row[18]]).toEqual(['0', '0', '1.0']);
+  }
+});
+
 Given(
   'a batch contains two files with the same filename under different subfolders',
   async ({ app }) => {
