@@ -35,6 +35,25 @@ Given(/^a collection "(.*)" with (\d+) photos( and a video at the end)?$/, async
   putCollection(s3, { name, uuid: 'eeeeeeee-0000-4000-8000-000000000005' }, uploads);
 });
 
+/** One more Charlie upload: a photo and a video of 1 March 2025. */
+const addClip = (s3: Parameters<typeof addUpload>[0], clip: Partial<Upload['photos'][number]> & { file: string }) =>
+  addUpload(s3, CHARLIE, {
+    stamp: '2025.03.10.10.00.00_fielduser',
+    deployment: { id: 'CP01', name: 'Reed Bank', lat: 0.7, lon: -150.4, elevation: 800 },
+    photos: [
+      { file: 'IMG2100.JPG', time: '2025-03-01T09:00:00' },
+      { time: '2025-03-01T10:00:00', species: [{ sci: 'Lynx rufus', common: 'Bobcat' }], mime: 'video/webm', ...clip },
+    ],
+  });
+
+Given('"Charlie Pond" has a video listed as {string} and stored as {string}', async ({ s3 }, file: string, stored: string) => {
+  addClip(s3, { file, stored });
+});
+
+Given('"Charlie Pond" has a video no browser plays', async ({ s3 }) => {
+  addClip(s3, { file: 'CLIP2101.AVI', unplayable: true });
+});
+
 /** Every tile's thumbnail colour at its centre, with the time its caption shows. */
 const tileColors = (page: Page) =>
   tiles(page).evaluateAll((all) =>
@@ -269,6 +288,11 @@ Then('the panel plays the video {string}', async ({ page }, file: string) => {
     return el.play();
   });
   await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime), { timeout: 5000 }).toBeGreaterThan(0.3);
+});
+
+Then('the panel says the video could not be played, and still opens it', async ({ page }) => {
+  await expect(panel(page).getByText('This video could not be played here')).toBeVisible();
+  await expect(panel(page).getByRole('link', { name: 'Open full size' })).toHaveAttribute('href', /CLIP2101\.AVI\?/);
 });
 
 When('I press the {string} key', async ({ page }, key: string) => {

@@ -405,19 +405,19 @@ describe('photo files missing from storage', () => {
   it('rebuild the model with those photos flagged, and only when the set changes', () => {
     open(alpha);
     const key = keyOf();
-    useStore.getState().applyFiles({ missing: new Set([key]), listed: [folderOf()], failed: 0 });
+    useStore.getState().applyFiles({ missing: new Set([key]), converted: new Map(), listed: [folderOf()], failed: 0 });
     const flagged = useStore.getState().model!;
     expect(flagged.photos[0].missing).toBe(true);
-    useStore.getState().applyFiles({ missing: new Set([key]), listed: [folderOf()], failed: 0 });
+    useStore.getState().applyFiles({ missing: new Set([key]), converted: new Map(), listed: [folderOf()], failed: 0 });
     expect(useStore.getState().model).toBe(flagged);
   });
 
   it('say in Data checks how many uploads could not be listed, until a check lists them', () => {
     open(alpha);
-    useStore.getState().applyFiles({ missing: new Set(), listed: [], failed: 1 });
+    useStore.getState().applyFiles({ missing: new Set(), converted: new Map(), listed: [], failed: 1 });
     const unchecked = () => dataChecks(useStore.getState().model!, useStore.getState().filesUnchecked).filter((c) => c.kind === 'unchecked-files');
     expect(unchecked()).toEqual([{ kind: 'unchecked-files', uploads: 1 }]);
-    useStore.getState().applyFiles({ missing: new Set(), listed: [folderOf()], failed: 0 });
+    useStore.getState().applyFiles({ missing: new Set(), converted: new Map(), listed: [folderOf()], failed: 0 });
     expect(unchecked()).toEqual([]);
   });
 
@@ -459,9 +459,9 @@ describe('photo files missing from storage', () => {
       vi.advanceTimersByTime(GONE_BATCH_MS);
       expect(counted()).toBe(0);
       // A listing of another folder says nothing about it.
-      useStore.getState().applyFiles({ missing: new Set(), listed: [`${alpha.ref.bucket}/Collections/aaa/Uploads/u9/`], failed: 0 });
+      useStore.getState().applyFiles({ missing: new Set(), converted: new Map(), listed: [`${alpha.ref.bucket}/Collections/aaa/Uploads/u9/`], failed: 0 });
       expect(useStore.getState().gone.size).toBe(1);
-      useStore.getState().applyFiles({ missing: new Set(), listed: [folderOf()], failed: 0 });
+      useStore.getState().applyFiles({ missing: new Set(), converted: new Map(), listed: [folderOf()], failed: 0 });
       expect(useStore.getState().gone.size).toBe(0);
       expect(useStore.getState().model!.photos[0].missing).toBe(false);
       expect(counted()).toBe(1);

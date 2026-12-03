@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { NO_FILTERS, applyFilters, summarize } from '@/data';
-import { fmtN, monthName } from '@/lib/format';
+import { fmtN, monthName, photosLabel } from '@/lib/format';
 import { useView } from '@/lib/useView';
 
 const span = (a: string | null, b: string | null) => (a && b ? (monthName(a) === monthName(b) ? monthName(a) : `${monthName(a)} – ${monthName(b)}`) : '—');
@@ -17,7 +17,7 @@ export function Figures() {
   const of = (v: string) => (active ? `of ${v}` : '');
   const pct = sum.photos ? Math.round((sum.tagged / sum.photos) * 100) : 0;
   const figs: [string, string, string, string][] = [
-    ['ph', 'Photos', fmtN(sum.photos), [`${pct}% tagged`, of(fmtN(result.total))].filter(Boolean).join(' · ')],
+    ['ph', photosLabel(sum.videos), fmtN(sum.photos), [`${pct}% tagged`, of(fmtN(result.total))].filter(Boolean).join(' · ')],
     ['sp', 'Species', fmtN(sum.species), of(fmtN(total.species))],
     ['lo', 'Locations', fmtN(sum.locations), of(fmtN(total.locations))],
     ['da', 'Dates', span(sum.firstDate, sum.lastDate), of(span(total.firstDate, total.lastDate))],

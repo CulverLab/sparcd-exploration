@@ -48,7 +48,9 @@ export type Photo = {
   collection: number;
   upload: number;
   site: number;
-  key: string; // object key, = media.csv col 0
+  key: string; // media.csv col 0: the object key
+  /** The object key its file is read from: `key`, or the .mp4 a video was converted to. */
+  file: string;
   fileName: string;
   mimeType: string;
   video: boolean;
@@ -115,7 +117,7 @@ const addComment = (photo: Photo, raw: string | undefined) => {
   const text = commentText(raw);
   if (text && !photo.comments.split(' · ').includes(text)) photo.comments = photo.comments ? `${photo.comments} · ${text}` : text;
 };
-const VIDEO = /^video\/|\.(mp4|mov|avi)$/i;
+const VIDEO = /^video\/|\.(mp4|m4v|mov|avi)$/i;
 
 function stampOf(folder: string): string {
   return folder.replace(/\/$/, '').split('/').pop() ?? folder;
@@ -147,10 +149,10 @@ function takeTagTime(photo: Photo, timestamp: string, lastDate: string | null): 
   Object.assign(photo, { timestamp: text, ...timeFields(t), timeFromTags: true });
 }
 
-/** `missing`: the photo files storage lacks, as `bucket/key` (see `checkPhotoFiles`). */
+/** `missing` and `converted`: the photo files storage lacks, or has under another name (see `checkPhotoFiles`). */
 export function buildModel(
   collections: LoadedCollection[],
-  opts: { species?: Species[][]; registry?: RegistryLocation[]; missing?: ReadonlySet<string> } = {},
+  opts: { species?: Species[][]; registry?: RegistryLocation[]; missing?: ReadonlySet<string>; converted?: ReadonlyMap<string, string> } = {},
 ): Model {
   const missing = opts.missing?.size ? opts.missing : null;
   const nameSpecies = speciesNamer(...(opts.species ?? []));
@@ -236,15 +238,21 @@ export function buildModel(
       const firstSite = u.deployments.length ? siteOfDeployment.get(u.deployments[0].deploymentId) : undefined;
 
       const photoOfKey = new Map<string, number>();
+      const rowKeys = opts.converted?.size ? new Set(u.media.map((r) => r.mediaPath)) : null;
       for (const media of u.media) {
         const site = siteOfDeployment.get(media.deploymentId) ?? firstSite ?? noLocationSite(ci);
-        photoOfKey.set(
-          media.mediaPath,
+        const stored = `${c.ref.bucket}/${media.mediaPath}`;
+        const mp4 = opts.converted?.get(stored);
+        // A row added since the listing can name the .mp4 itself: it is that row's.
+        const claimed = mp4 !== undefined && rowKeys!.has(mp4);
+        const file = mp4 !== undefined && !claimed ? mp4 : media.mediaPath;
+        const pi =
           m.photos.push({
             collection: ci,
             upload: ui,
             site,
             key: media.mediaPath,
+            file,
             fileName: media.fileName || (media.mediaPath.split('/').pop() ?? ''),
             mimeType: media.mimeType,
             video: VIDEO.test(media.mimeType) || VIDEO.test(media.mediaPath),
@@ -252,11 +260,13 @@ export function buildModel(
             ...timeFields(parseLocalTimestamp(media.timestamp)),
             timeFromTags: false,
             tagged: false,
-            missing: missing?.has(`${c.ref.bucket}/${media.mediaPath}`) ?? false,
+            missing: claimed || (missing !== null && (missing.has(stored) || missing.has(`${c.ref.bucket}/${file}`))),
             detections: NO_DETECTIONS,
             comments: commentText(media.comments),
-          }) - 1,
-        );
+          }) - 1;
+        photoOfKey.set(media.mediaPath, pi);
+        // SPARC'd web lists an upload's files from storage, so it saves a converted video's tags under the .mp4.
+        if (file !== media.mediaPath) photoOfKey.set(file, pi);
       }
 
       u.observations.forEach((o, row) => {

@@ -53,9 +53,17 @@ export type CachedRegistries = {
 
 /**
  * The media.csv rows of one upload folder whose files storage doesn't have,
- * as of the media.csv with ETag `mediaEtag`.
+ * as of the media.csv with ETag `mediaEtag`. `converted` pairs the key of a
+ * video row with the key its file is stored under.
  */
-export type CachedFileCheck = { account: string; bucket: string; folder: string; mediaEtag: string; missing: string[] };
+export type CachedFileCheck = {
+  account: string;
+  bucket: string;
+  folder: string;
+  mediaEtag: string;
+  missing: string[];
+  converted?: [string, string][];
+};
 
 export class ExplorerDb extends Dexie {
   uploads!: Table<CachedUpload, [string, string, string]>;

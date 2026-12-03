@@ -27,6 +27,10 @@ type Photo = {
   species?: { sci: string; common: string; count?: number }[];
   /** `image/jpeg` unless given. */
   mime?: string;
+  /** The name its file is stored under, when not `file`. */
+  stored?: string;
+  /** A video no browser plays. */
+  unplayable?: boolean;
   /** Whether the JPEG embeds an EXIF thumbnail; it does unless false. */
   thumbnail?: boolean;
 };
@@ -88,9 +92,9 @@ const seedOf = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0
 /** The photo and video files themselves. */
 function putMediaFiles(s3: MockS3, c: { uuid: string }, u: Upload): void {
   for (const p of u.photos) {
-    const key = `${uploadPrefix(c, u.stamp)}${p.file}`;
+    const key = `${uploadPrefix(c, u.stamp)}${p.stored ?? p.file}`;
     if (p.mime?.startsWith('video/')) {
-      s3.put(bucketOf(c), key, CLIP, p.mime);
+      s3.put(bucketOf(c), key, p.unplayable ? Buffer.from('not a video') : CLIP, p.mime);
       continue;
     }
     const hour = Number(p.time.slice(11, 13));

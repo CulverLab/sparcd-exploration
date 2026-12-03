@@ -86,6 +86,33 @@ Feature: Photos grid and detail
     When I open the photo taken at "2025-01-22 11:00:00"
     Then the panel plays the video "CLIP2003.WEBM"
 
+  Scenario: A video converted to mp4 counts and plays, though its upload data has the old name
+    Given "Charlie Pond" has a video listed as "CLIP2101.AVI" and stored as "CLIP2101.mp4"
+    And I have opened "Charlie Pond"
+    Then the photo count reads "5 photos"
+    And the photos figure is labelled "Photos (2 videos)"
+    When I show the Photos grid
+    Then the tile taken at "2025-03-01 10:00:00" shows the video's first frame with a play badge
+    When I open the photo taken at "2025-03-01 10:00:00"
+    Then the panel plays the video "CLIP2101.mp4"
+    And the panel reads "File name" "CLIP2101.AVI"
+    And the panel labels them "All tags on this video"
+
+  Scenario: A video the browser can't play counts too, and its file can be opened
+    Given "Charlie Pond" has a video no browser plays
+    And I have opened "Charlie Pond"
+    Then the photos figure is labelled "Photos (2 videos)"
+    When I show the Photos grid
+    Then the tile taken at "2025-03-01 10:00:00" is a plain video tile with a play badge
+    When I open the photo taken at "2025-03-01 10:00:00"
+    Then the panel says the video could not be played, and still opens it
+
+  Scenario: The photos figure counts only the videos the filters leave
+    Given I have opened "Charlie Pond"
+    Then the photos figure is labelled "Photos (1 video)"
+    When I filter species to "Coyote"
+    Then the photos figure is labelled "Photos"
+
   @US-033 @US-001
   Scenario: Under a species filter, the panel lists every tag on the photo and says so
     Given I have opened "Alpha Basin"

@@ -91,7 +91,8 @@ runs the unit and BDD suites on pull requests.
   - `open.ts` and `cache.ts` read collections (ETag-checked, 8 requests in
     flight, cancellable) and cache them per account.
   - `files.ts` lists every upload folder in the background for the photos
-    media.csv lists but storage lacks, cached by media.csv's ETag.
+    media.csv lists but storage lacks, cached by media.csv's ETag. It also
+    finds a `.mov` or `.avi` row whose file SPARC'd web stored as an `.mp4`.
   - `model.ts` builds the model, `filters.ts` filters it, `views.ts` derives
     what each view shows, and `checks.ts` finds data problems.
   - `coords.ts` holds UTM, display precision and the exact-sites gate; `hex.ts`

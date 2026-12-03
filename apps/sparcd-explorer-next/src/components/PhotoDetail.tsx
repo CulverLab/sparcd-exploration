@@ -10,10 +10,13 @@ const FOCUSABLE = 'button:not([disabled]), a[href], video, [tabindex]:not([tabin
 /** A video whose link is signed again while it plays keeps its place and keeps playing. */
 function Clip({ url, name }: { url: string; name: string }) {
   const resume = useRef({ time: 0, playing: false });
+  const [failed, setFailed] = useState<string | null>(null);
   const note = (v: HTMLVideoElement) => (resume.current = { time: v.currentTime, playing: !v.paused });
+  if (failed === url) return <span className="noprev">This video could not be played here</span>;
   return (
     <video
       src={url}
+      onError={() => setFailed(url)}
       controls
       preload="metadata"
       aria-label={`Video ${name}`}
@@ -54,6 +57,7 @@ export function PhotoDetail({
   const site = model.sites[photo.site];
   const upload = model.uploads[photo.upload];
   const key = photoKey(model, i);
+  const noun = photo.video ? 'video' : 'photo';
   // The thumbnail shows at once, ahead of every grid tile; the original
   // replaces it once it arrives, loaded in the same line as the thumbnails,
   // first of all, and only when the thumbnail wasn't the original already.
@@ -139,7 +143,7 @@ export function PhotoDetail({
         <div className="detail-img" data-photo={i}>
           {missing ? (
             <span className="noprev gone">
-              <span>This photo's file isn't on the server</span>
+              <span>This {noun}'s file isn't on the server</span>
               <code className="mono">{photo.key}</code>
             </span>
           ) : photo.video ? (
@@ -178,7 +182,7 @@ export function PhotoDetail({
             </button>
           </div>
           <div>
-            <div className="taglabel">All tags on this photo</div>
+            <div className="taglabel">All tags on this {noun}</div>
             <h2 id="detail-title">{species.length ? species.map((s) => s.name).join(', ') : 'Untagged'}</h2>
             <div className="sci">{species.length ? species.map((s) => s.scientificName).filter(Boolean).join(', ') : 'Not tagged yet'}</div>
           </div>

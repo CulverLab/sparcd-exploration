@@ -59,6 +59,8 @@ type State = {
   checkError: string | null;
   /** Photo files media.csv lists that storage lacks, as `bucket/key`, from the last listing. */
   missingFiles: ReadonlySet<string>;
+  /** Videos stored under another name than their row's, from the last listing. */
+  convertedFiles: ReadonlyMap<string, string>;
   /** The listing behind `missingFiles` is running. */
   checkingFiles: boolean;
   /** Uploads whose folder the last listing couldn't list. */
@@ -182,12 +184,14 @@ const initial = loadSessionConnection();
 let toastId = 0;
 
 const NONE: ReadonlySet<string> = new Set();
+const NO_CONVERTED: ReadonlyMap<string, string> = new Map();
 
-function model(loaded: LoadedCollection[], registries: Registries, missing: ReadonlySet<string>): Model {
-  return buildModel(loaded, { species: registries.species, registry: registries.registry, missing });
+function model(loaded: LoadedCollection[], registries: Registries, s: Pick<State, 'missingFiles' | 'convertedFiles' | 'gone'>): Model {
+  return buildModel(loaded, { species: registries.species, registry: registries.registry, missing: leftOut(s), converted: s.convertedFiles });
 }
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((k) => b.has(k));
+const sameMap = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 
 /** The photo files left out: those the listing lacks and those reads found gone. */
 const leftOut = (s: Pick<State, 'missingFiles' | 'gone'>): ReadonlySet<string> =>
@@ -203,7 +207,7 @@ function rebuildFiles(): void {
   goneTimer = undefined;
   const s = useStore.getState();
   if (!s.model) return;
-  const next = model(s.loaded, s.registries, leftOut(s));
+  const next = model(s.loaded, s.registries, s);
   useStore.setState({ model: next, filters: carryFilters(s.model, next, s.filters, { separate: s.separate }).state });
 }
 
@@ -220,6 +224,7 @@ export const useStore = create<State>((set, get) => ({
   checkedAt: null,
   checkError: null,
   missingFiles: NONE,
+  convertedFiles: NO_CONVERTED,
   checkingFiles: false,
   filesUnchecked: 0,
   clockOffset: 0,
@@ -261,6 +266,7 @@ export const useStore = create<State>((set, get) => ({
       loaded: [],
       model: null,
       missingFiles: NONE,
+      convertedFiles: NO_CONVERTED,
       filesUnchecked: 0,
       clockOffset: 0,
       gone: NONE,
@@ -302,7 +308,7 @@ export const useStore = create<State>((set, get) => ({
     const { account, openGeneration, model: before, filters: previous, separate } = get();
     if (stamp.account !== account || stamp.generation !== openGeneration) return false;
     writeStored(lastKey(account), refs.map((r) => r.key));
-    const next = model(loaded, registries, leftOut(get()));
+    const next = model(loaded, registries, get());
     // Another set of collections keeps the filters that still apply.
     const carried = before ? carryFilters(before, next, previous, { separate }) : { state: NO_FILTERS, dropped: false };
     set({
@@ -337,7 +343,7 @@ export const useStore = create<State>((set, get) => ({
   // The filters carry over, so a new species or location doesn't slip into a
   // filter that showed only a few.
   applyRefresh: (loaded, registries) => {
-    const next = model(loaded, registries, leftOut(get()));
+    const next = model(loaded, registries, get());
     const { model: before, filters, separate } = get();
     set({
       loaded,
@@ -353,13 +359,13 @@ export const useStore = create<State>((set, get) => ({
   setChecking: (checking, error = null) => set({ checking, ...(error !== null ? { checkError: error } : {}) }),
   setCheckingFiles: (checkingFiles) => set({ checkingFiles }),
 
-  applyFiles: ({ missing, listed, failed }) => {
+  applyFiles: ({ missing, converted, listed, failed }) => {
     const was = get();
     // A file a read found gone that a listing finds again is back.
     const back = new Set([...was.gone].filter((k) => !missing.has(k) && listed.some((folder) => k.startsWith(folder))));
     const gone = back.size ? new Set([...was.gone].filter((k) => !back.has(k))) : was.gone;
-    set({ missingFiles: missing, gone, filesUnchecked: failed });
-    if (!sameSet(leftOut(get()), leftOut(was))) rebuildFiles();
+    set({ missingFiles: missing, convertedFiles: converted, gone, filesUnchecked: failed });
+    if (!sameSet(leftOut(get()), leftOut(was)) || !sameMap(converted, was.convertedFiles)) rebuildFiles();
   },
   markGone: (key) => {
     const { gone } = get();

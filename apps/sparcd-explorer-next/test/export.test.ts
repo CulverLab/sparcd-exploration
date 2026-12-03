@@ -112,9 +112,9 @@ describe('the Species, Photos and Detections sheets', () => {
   it('Photos: one row per photo in time order, species joined, coordinates at the display precision', () => {
     const t = photosTable(model, filter(model), opts());
     expect(column(t, 'File name')).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']);
-    expect(t.rows[0].slice(0, 8)).toEqual(['2023-01-01 22:10:00', 'a.jpg', 'Bobcat, Coyote', 'Lynx rufus, Canis latrans', 3, 'Yes', 'AA01', 'Spring, "upper"']);
+    expect(t.rows[0].slice(0, 9)).toEqual(['2023-01-01 22:10:00', 'a.jpg', 'Bobcat, Coyote', 'Lynx rufus, Canis latrans', 3, 'Yes', 'No', 'AA01', 'Spring, "upper"']);
     expect(t.rows[1].slice(2, 6)).toEqual([null, null, null, 'No']);
-    expect(t.rows[2].slice(6, 10)).toEqual(['0000', 'No location set', null, null]);
+    expect(t.rows[2].slice(7, 11)).toEqual(['0000', 'No location set', null, null]);
     expect(column(t, 'Latitude')[0]).toBe(12.57);
   });
 
@@ -141,6 +141,7 @@ describe('the Summary sheet', () => {
     expect(Object.fromEntries(t.rows.slice(6))).toEqual({
       Locations: 3,
       Photos: 4,
+      'Videos among them': 0,
       'Tagged photos': 2,
       'Untagged photos': 2,
       Detections: 3,

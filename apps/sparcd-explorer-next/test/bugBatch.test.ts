@@ -152,6 +152,7 @@ describe('#403 videos are photos too', () => {
       ['clip.mp4', true],
       ['a.jpg', false],
     ]);
+    expect(summarize(model, filter(model), { separate: false })).toMatchObject({ photos: 2, videos: 1 });
   });
 });
 

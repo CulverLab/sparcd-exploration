@@ -29,7 +29,10 @@ function effortDays(model: Model, result: FilterResult, { separate }: Grouping):
 export type Summary = {
   /** Locations with matching photos. The Locations table also lists the cameras that ran and saw none. */
   locations: number;
+  /** Every photo and video. */
   photos: number;
+  /** How many of them are videos. */
+  videos: number;
   tagged: number;
   detections: number;
   species: number;
@@ -45,6 +48,7 @@ export type Summary = {
 export function summarize(model: Model, result: FilterResult, grouping: Grouping): Summary {
   const locations = new Set<string>();
   const byCollection = model.collections.map((_, collection) => ({ collection, photos: 0, tagged: 0, detections: 0 }));
+  let videos = 0;
   let tagged = 0;
   let firstDate: string | null = null;
   let lastDate: string | null = null;
@@ -52,6 +56,7 @@ export function summarize(model: Model, result: FilterResult, grouping: Grouping
     const p = model.photos[i];
     locations.add(locationKeyOf(model.sites[p.site], grouping.separate));
     byCollection[p.collection].photos++;
+    if (p.video) videos++;
     if (p.tagged) {
       tagged++;
       byCollection[p.collection].tagged++;
@@ -72,6 +77,7 @@ export function summarize(model: Model, result: FilterResult, grouping: Grouping
   return {
     locations: locations.size,
     photos: result.photos.length,
+    videos,
     tagged,
     detections: result.detections.length,
     species: perSpecies.size,

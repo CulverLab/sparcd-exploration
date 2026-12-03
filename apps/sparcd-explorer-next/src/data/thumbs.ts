@@ -92,7 +92,14 @@ export async function loadOriginal(io: ThumbIo, key: string, signal: AbortSignal
 export async function loadFrame(io: ThumbIo, key: string, signal: AbortSignal): Promise<Thumb> {
   const url = await io.presign(key);
   signal.throwIfAborted();
-  const video = await io.preloadVideo(`${url}#t=0.1`, signal);
+  const video = await io.preloadVideo(`${url}#t=0.1`, signal).catch(async (err) => {
+    // A video element never says why it failed, so ask whether the file is there.
+    signal.throwIfAborted();
+    await io.readHead(key, signal).catch((e) => {
+      if (isMissingObjectError(e)) throw new FileNotFoundError(key);
+    });
+    throw err;
+  });
   return { url, kind: 'frame', video, release: () => io.releaseVideo(video) };
 }
 

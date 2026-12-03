@@ -93,6 +93,8 @@ export function camtrapPackage(
 ): Record<string, string> {
   const inView = new Set<string>();
   for (const i of result.photos) inView.add(`${model.photos[i].collection}\n${model.photos[i].key}`);
+  const fileOf = new Map<string, string>();
+  for (const p of model.photos) if (p.file !== p.key) fileOf.set(`${p.collection}\n${p.key}`, p.file);
   const ran = new Set<string>();
   for (const i of result.effort) ran.add(`${model.photos[i].collection}\n${model.photos[i].key}`);
   const uploadOf = new Map(model.uploads.map((u, i) => [`${u.collection}\n${u.folder}`, i]));
@@ -130,21 +132,25 @@ export function camtrapPackage(
       }
       // A photo belongs to its deployment ID's row, else the upload's first, as the explorer places it.
       const first = u.deployments.length ? ids.get(u.deployments[0].deploymentId) : undefined;
-      const deploymentOf = new Map<string, string>();
+      const placed = new Map<string, { mediaId: string; deploymentId: string }>();
       for (const m of mine) {
-        const id = ids.get(m.deploymentId) ?? first ?? m.deploymentId;
-        deploymentOf.set(m.mediaPath, id);
-        media.push(safe({ ...m, deploymentId: id }));
+        const deploymentId = ids.get(m.deploymentId) ?? first ?? m.deploymentId;
+        // A converted video goes under the name it is stored by, as SPARC'd web's own finished uploads do.
+        const file = fileOf.get(`${ci}\n${m.mediaPath}`);
+        const row = file ? { ...m, mediaId: file, mediaPath: file, fileName: file.split('/').pop()!, mimeType: 'video/mp4' } : m;
+        placed.set(m.mediaPath, { mediaId: row.mediaId, deploymentId });
+        if (file) placed.set(file, { mediaId: file, deploymentId });
+        media.push(safe({ ...row, deploymentId }));
       }
       const ui = uploadOf.get(`${ci}\n${u.folder}`);
       u.observations.forEach((o, row) => {
-        const deploymentId = deploymentOf.get(o.mediaId);
-        if (deploymentId === undefined) return;
+        const at = placed.get(o.mediaId);
+        if (!at) return;
         const d = detectionAt.get(`${ui}\n${row}`);
         if (d !== undefined && !shown.has(d)) return;
         // A blank placeholder row carries no count, as the uploader wrote it.
         const kept = o.observationType === 'blank' && !o.scientificName ? { ...o, count: undefined } : o;
-        observations.push(safe({ ...kept, deploymentId }));
+        observations.push(safe({ ...kept, ...at }));
       });
     }
   });

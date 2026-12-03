@@ -4,6 +4,10 @@
 // background and compared with its media.csv. The answer is cached per folder
 // by media.csv's ETag, so a reopen with nothing new lists nothing; Refresh
 // lists every folder again. A folder that fails to list keeps its last answer.
+//
+// SPARC'd web stores an uploaded .mov or .avi as an .mp4 of the same name, and
+// its media.csv row takes that name only once the upload finishes. A video
+// whose row still has the old name is there, under its .mp4 name.
 
 import type { CachedFileCheck } from './cache';
 import { createLimiter } from './limit';
@@ -19,9 +23,29 @@ export function missingKeys(media: { mediaPath: string }[], listed: ReadonlySet<
   return missing;
 }
 
+const CONVERTED = /\.(mov|avi)$/i;
+
+/** The missing videos stored as an .mp4 that is no other row's, listed or missing, as [row's key, stored key]. */
+function convertedVideos(media: { mediaPath: string }[], missing: string[], listed: ReadonlySet<string>): [string, string][] {
+  const claims = new Map<string, string[]>();
+  for (const key of missing) {
+    if (!CONVERTED.test(key)) continue;
+    const mp4 = key.replace(CONVERTED, '.mp4');
+    if (listed.has(mp4)) claims.set(mp4, [...(claims.get(mp4) ?? []), key]);
+  }
+  if (!claims.size) return [];
+  const rows = new Set(media.map((m) => m.mediaPath));
+  return [...claims].flatMap(([mp4, keys]): [string, string][] => (keys.length === 1 && !rows.has(mp4) ? [[keys[0], mp4]] : []));
+}
+
+/** Cached before converted videos were looked for, with one that may have been taken for missing. */
+const outdated = (c: CachedFileCheck) => !c.converted && c.missing.some((key) => CONVERTED.test(key));
+
 export type FileCheck = {
   /** Photo files media.csv lists that storage lacks, as `bucket/key`. */
   missing: Set<string>;
+  /** The stored key of each video kept under another name, by its row's `bucket/key`. */
+  converted: Map<string, string>;
   /** The folders listed this time, as `bucket/folder`: every file under one is known now. */
   listed: string[];
   /** Uploads whose folder couldn't be listed. Their last listing's answer stands. */
@@ -42,7 +66,7 @@ export async function checkPhotoFiles(
   const { client, db, account } = source;
   const { signal } = opts;
   const run = createLimiter(FOLDERS_IN_FLIGHT);
-  const check: FileCheck = { missing: new Set(), listed: [], failed: 0 };
+  const check: FileCheck = { missing: new Set(), converted: new Map(), listed: [], failed: 0 };
   await Promise.all(
     collections.map(async ({ ref, uploads }) => {
       const { bucket } = ref;
@@ -53,7 +77,8 @@ export async function checkPhotoFiles(
           const mediaEtag = upload.etags['media.csv'];
           if (!mediaEtag || !upload.media.length) return;
           const last = cached.get(upload.folder);
-          let found = !opts.force && last?.mediaEtag === mediaEtag ? last.missing : null;
+          let found: Pick<CachedFileCheck, 'missing' | 'converted'> | null =
+            !opts.force && last?.mediaEtag === mediaEtag && !outdated(last) ? last : null;
           if (!found) {
             const listed = await run(async () => {
               signal?.throwIfAborted();
@@ -65,18 +90,22 @@ export async function checkPhotoFiles(
               return null;
             });
             if (listed) {
-              found = missingKeys(upload.media, listed);
-              await db.files.put({ account, bucket, folder: upload.folder, mediaEtag, missing: found });
+              const absent = missingKeys(upload.media, listed);
+              const converted = convertedVideos(upload.media, absent, listed);
+              const stored = new Set(converted.map(([key]) => key));
+              found = { missing: absent.filter((key) => !stored.has(key)), converted };
+              await db.files.put({ account, bucket, folder: upload.folder, mediaEtag, ...found });
               check.listed.push(`${bucket}/${upload.folder}`);
             } else {
               check.failed++;
               if (!last) return;
-              found = last.missing;
+              found = last;
               // Kept, but no longer current, so the next check lists it again.
               if (last.mediaEtag === mediaEtag) await db.files.put({ ...last, mediaEtag: '' });
             }
           }
-          for (const key of found) check.missing.add(`${bucket}/${key}`);
+          for (const key of found.missing) check.missing.add(`${bucket}/${key}`);
+          for (const [key, stored] of found.converted ?? []) check.converted.set(`${bucket}/${key}`, stored);
         }),
       );
     }),

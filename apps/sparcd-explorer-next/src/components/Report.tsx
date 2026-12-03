@@ -27,7 +27,7 @@ import { basemapOf } from '@/lib/basemaps';
 import { hourCounts, linear, niceTicks } from '@/lib/charts';
 import { saveBlob } from '@/lib/download';
 import { filterWords, matchLegend } from '@/lib/filterLabels';
-import { fmtN, formatElevation, formatPosition } from '@/lib/format';
+import { fmtN, formatElevation, formatPosition, photosLabel } from '@/lib/format';
 import { countByMonth, monthLabel, yearOf } from '@/lib/months';
 import { ACTIVE_DAYS_HELP, tableOrder } from '@/lib/tables';
 import { useView } from '@/lib/useView';
@@ -396,7 +396,7 @@ export function ReportSheet({ onClose }: { onClose: () => void }) {
                 </dd>
               </div>
               <div>
-                <dt>Photos</dt>
+                <dt>{photosLabel(sum.videos)}</dt>
                 <dd>
                   {fmtN(sum.photos)} <small>{pct}% tagged</small>
                 </dd>

@@ -9,6 +9,9 @@ export const fmtN = (n: number): string => Math.round(n).toLocaleString('en-US')
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${fmtN(n)} ${n === 1 ? one : many}`;
 
+/** `Photos`, or `Photos (12 videos)` where some of them are videos. */
+export const photosLabel = (videos: number): string => (videos ? `Photos (${plural(videos, 'video')})` : 'Photos');
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** `2023-09-14` → `Sep 2023`. */

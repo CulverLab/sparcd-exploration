@@ -427,6 +427,10 @@ Then('the {string} figure reads {string}', async ({ page }, label: string, value
     .toBe(value);
 });
 
+Then('the photos figure is labelled {string}', async ({ page }, label: string) => {
+  await expect(figure(page, 'Photos').locator('.k')).toHaveText(label);
+});
+
 Then('the {string} column explains {string}', async ({ page }, label: string, text: string) => {
   const help = headerCells(page).filter({ hasText: label }).locator('.qmark');
   await help.focus();

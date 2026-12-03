@@ -159,6 +159,19 @@ describe('the other pictures a photo key loads', () => {
     expect(io.calls.at(-1)).toBe('release https://server.example.org/clip.mp4?signed#t=0.1');
   });
 
+  it('a video that fails to load is gone only when its file is (404), never on a codec or network error', async () => {
+    const gone: string[] = [];
+    const load = (head: () => Promise<Uint8Array>) => {
+      const io = { ...fakeIo(head), preloadVideo: () => Promise.reject(new Error('The video could not be shown')) };
+      return loadJob(io, `${FRAME_JOB}clip.mp4`, signal(), (key) => gone.push(key)).catch((err: Error) => err.name);
+    };
+    expect(await load(async () => main)).toBe('Error');
+    expect(await load(() => Promise.reject(new TypeError('Failed to fetch')))).toBe('Error');
+    expect(gone).toEqual([]);
+    expect(await load(() => Promise.reject(Object.assign(new Error('x'), { name: 'NoSuchKey', $metadata: { httpStatusCode: 404 } })))).toBe('FileNotFoundError');
+    expect(gone).toEqual(['clip.mp4']);
+  });
+
   it('a plain key is still a thumbnail', async () => {
     const io = fakeIo(async () => withThumb.slice(0, HEAD_BYTES));
     expect((await loadJob(io, 'h.jpg', signal())).kind).toBe('embedded');

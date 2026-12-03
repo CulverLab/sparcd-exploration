@@ -192,10 +192,10 @@ describe('photos and their sites', () => {
     const model = modelOf(
       collection().upload('u1', {
         deployments: [deployment('AA01', 'Alpha', 12.5, -100.25)],
-        media: [media('u1', 'clip.mp4', 'AA01', TS, 'video/mp4'), media('u1', 'CLIP2.MP4', 'AA01', TS, ''), media('u1', 'a.jpg', 'AA01', TS)],
+        media: [media('u1', 'clip.mp4', 'AA01', TS, 'video/mp4'), media('u1', 'CLIP2.MP4', 'AA01', TS, ''), media('u1', 'CLIP3.M4V', 'AA01', TS, ''), media('u1', 'a.jpg', 'AA01', TS)],
       }),
     );
-    expect(model.photos.map((p) => p.video)).toEqual([true, true, false]);
+    expect(model.photos.map((p) => p.video)).toEqual([true, true, true, false]);
   });
 
   it('averages a site’s elevation over its deployments and keeps a missing one null', () => {

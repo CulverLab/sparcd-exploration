@@ -28,7 +28,7 @@ const PRESIGN_SECONDS = 3600;
 
 /** A photo's place in storage, as one queue key: `bucket/object key`. */
 export const photoKey = (model: Model, photo: number): string =>
-  `${model.collections[model.photos[photo].collection].bucket}/${model.photos[photo].key}`;
+  `${model.collections[model.photos[photo].collection].bucket}/${model.photos[photo].file}`;
 
 export const originalJob = (key: string) => `${ORIGINAL_JOB}${key}`;
 export const frameJob = (key: string) => `${FRAME_JOB}${key}`;
