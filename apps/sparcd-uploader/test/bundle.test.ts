@@ -157,7 +157,7 @@ describe('uploader bundle is valid v016 Camtrap data', () => {
     expect(rows[0].observationId).toBe('a/IMG001.JPG:0');
     expect(rows[0].scientificName).toBe('');
     expect(rows[0].tags).toBe('');
-    expect(rows[0].count).toBe(0); // blank column reads back as 0
+    expect(rows[0].count).toBe(0);
     // Observation timestamp matches the media row's EXIF-derived capture time.
     expect(rows[0].timestamp).toBe(parseMedia(b.mediaCsv)[0].timestamp);
   });
@@ -391,6 +391,9 @@ describe('resume: buildBundleFromRecords', () => {
     expect(observations[0].observationId).toBe('IMG001.JPG:0');
     expect(observations[0].mediaId).toBe(record().remoteKey);
     expect(observations[0].scientificName).toBe('');
+    // The Java app can't read a blank count, count_new or confidence.
+    const raw = parseCsvRows(b.observationsCsv)[0];
+    expect([raw[9], raw[10], raw[18]]).toEqual(['0', '0', '1.0']);
     const media = parseMedia(b.mediaCsv);
     expect(media).toHaveLength(1);
     expect(media[0].fileName).toBe('IMG001.JPG');

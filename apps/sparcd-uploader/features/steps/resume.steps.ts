@@ -416,8 +416,9 @@ Then(
     // Every row is a blank placeholder (no species identified).
     for (const row of rows) {
       expect(row[5]).toBe('blank');   // observationType
-      expect(row[9]).toBe('');        // count — blank, not "0"
-      expect(row[10]).toBe('');       // count_new — blank, not "0"
+      expect(row[9]).toBe('0');       // count — the Java app can't read a blank one
+      expect(row[10]).toBe('0');      // count_new — same
+      expect(row[18]).toBe('1.0');    // classification_confidence — same
     }
   },
 );

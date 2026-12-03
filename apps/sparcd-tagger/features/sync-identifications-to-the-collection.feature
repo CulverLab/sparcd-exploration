@@ -6,8 +6,14 @@ Feature: Completed changes reach shared canonical storage automatically
   Scenario: Removing the final species stores a blank placeholder and can be undone
     When all species on an identified image are removed and automatically saved
     Then the stored removal retains a blank slot and its provenance
+    And the Java app can read the stored rows of "IMG001.JPG"
     When the latest automatic action is undone
     Then its original species and identifier are restored
+
+  Scenario: A saved identification can be read by the Java app
+    When a species is assigned to a two-image selection and automatically saved
+    Then the Java app can read the stored rows of "IMG002.JPG"
+    And the Java app can read the stored rows of "IMG005.JPG"
 
   Scenario: A bulk species action is undone on its original targets
     When a species is assigned to a two-image selection and automatically saved

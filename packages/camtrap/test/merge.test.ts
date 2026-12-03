@@ -12,6 +12,7 @@ import {
   OBS_COL,
   serializeCsvRows,
   buildObservationComments,
+  serializeObservations,
   removedSpeciesFromComments,
   needExpertFromComments,
   MEDIA_COL,
@@ -343,5 +344,100 @@ describe('a blank edit time keeps the times the rows hold', () => {
   it('leaves a new image with no rows and no time blank', () => {
     const out = mergeObservations(csv, [{ ...edit([{ scientificName: 'Canis latrans', count: 1 }]), mediaId: k('NEW.JPG') }]);
     expect(timesOf(out, k('NEW.JPG'))).toEqual({ 'Canis latrans': '' });
+  });
+});
+
+describe('rows the Java app can read', () => {
+  // Java's Observations.instance: Integer.parseInt on cols 9 and 10,
+  // Double.parseDouble on col 18. One throw hides every later upload.
+  const expectJavaReadable = (csv: string) => {
+    const rows = parseCsvRows(csv);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r).toHaveLength(20);
+      expect(r[OBS_COL.count]).toMatch(/^\d+$/);
+      expect(r[OBS_COL.countNew]).toMatch(/^\d+$/);
+      expect(r[OBS_COL.classificationConfidence]).toMatch(/^\d+(\.\d+)?$/);
+      expect(r[OBS_COL.cameraSetup].toLowerCase()).toMatch(/^(true|false)$/);
+    }
+  };
+  const A = k('A.JPG');
+  const stored = (over: Record<number, string> = {}) => {
+    const r = new Array<string>(20).fill('');
+    const base = { 0: 'A.JPG', 1: DEP, 2: '848', 3: A, 4: '2024-01-09T05:30:00', 6: 'FALSE', 9: '0', 10: '0', 18: '1.000000' };
+    for (const [i, v] of Object.entries({ ...base, ...over })) r[Number(i)] = v;
+    return r;
+  };
+  const deer = { 5: 'animal', 8: 'Odocoileus hemionus', 9: '2' };
+  const coyote = { scientificName: 'Canis latrans', count: 1 };
+  const puma = { scientificName: 'Puma concolor', count: 3 };
+  const merge = (rows: string[][], observations: MediaEdit['observations']) => {
+    const out = mergeObservations(serializeCsvRows(rows), [{ mediaId: A, deploymentId: DEP, timestamp: '2024-01-09T05:30:00', observations }]);
+    expectJavaReadable(out);
+    return parseCsvRows(out);
+  };
+
+  it('a first identification keeps the image cells of the placeholder it replaces', () => {
+    const [row] = merge([stored()], [coyote]);
+    expect(row[OBS_COL.sequenceId]).toBe('848');
+    expect(row[OBS_COL.cameraSetup]).toBe('FALSE');
+    expect([row[OBS_COL.observationType], row[OBS_COL.count]]).toEqual(['animal', '1']);
+  });
+
+  it('a second species shares the image cells and takes its own row', () => {
+    const rows = merge([stored({ 0: `${A}:1` })], [coyote, puma]);
+    expect(rows.map((r) => r[OBS_COL.sequenceId])).toEqual(['848', '848']);
+    expect(new Set(rows.map((r) => r[OBS_COL.observationId])).size).toBe(2);
+  });
+
+  it('a replaced species passes on the image cells, not what described the old animal', () => {
+    const [row] = merge([stored({ ...deer, 7: 'ITIS:180698', 11: 'Adult', 13: 'Walking', 18: '0.4' })], [coyote]);
+    expect(row[OBS_COL.sequenceId]).toBe('848');
+    expect([row[OBS_COL.taxonId], row[OBS_COL.lifeStage], row[OBS_COL.behaviour]]).toEqual(['', '', '']);
+    expect(row[OBS_COL.classificationConfidence]).toBe('1.0');
+  });
+
+  it('a new species takes nothing else from an unnamed vehicle row', () => {
+    const [row] = merge([stored({ 5: 'vehicle', 9: '1', 13: 'Parked', 14: 'car-7', 18: '0.3' })], [coyote]);
+    expect([row[OBS_COL.behaviour], row[OBS_COL.individualId], row[OBS_COL.classificationConfidence]]).toEqual(['', '', '1.0']);
+  });
+
+  it('a full detag writes zero counts and keeps the image cells', () => {
+    const [row] = merge([stored(deer)], []);
+    expect(row[OBS_COL.observationType]).toBe('blank');
+    expect([row[OBS_COL.sequenceId], row[OBS_COL.cameraSetup], row[OBS_COL.count], row[OBS_COL.countNew], row[OBS_COL.classificationConfidence]])
+      .toEqual(['848', 'FALSE', '0', '0', '1.0']);
+  });
+
+  it('an image with no rows gets readable ones', () => {
+    merge([], [coyote, puma]);
+    merge([], []);
+  });
+
+  it('an edit fills the blanks an earlier save left, and so does Undo', () => {
+    const damaged = stored({ ...deer, 10: '', 18: '' });
+    merge([damaged], [{ scientificName: 'Odocoileus hemionus', count: 3 }]);
+    merge([stored({ 9: '', 10: '', 18: '' })], [{ scientificName: 'Odocoileus hemionus', count: 2, restorationRow: damaged }]);
+  });
+
+  it('keeps a true camera-setup flag through an edit', () => {
+    const [row] = merge([stored({ ...deer, 6: 'true' })], [{ scientificName: 'Odocoileus hemionus', count: 3 }]);
+    expect(row[OBS_COL.cameraSetup]).toBe('true');
+  });
+
+  it('upload-time rows, tagged and untagged', () => {
+    const base = { observationId: 'A.JPG:0', mediaId: A, deploymentId: DEP, timestamp: '2024-01-09T05:30:00', tags: '' };
+    const csv = serializeObservations([
+      { ...base, observationType: 'blank', scientificName: '' },
+      { ...base, observationType: 'animal', scientificName: 'Canis latrans', count: 2 },
+    ]);
+    expectJavaReadable(csv);
+    expect(parseCsvRows(csv).map((r) => r[OBS_COL.count])).toEqual(['0', '2']);
+    expect(parseObservations(csv).map((o) => o.observationType)).toEqual(['blank', 'animal']);
+  });
+
+  it('the Tagger and Uploader golden files', () => {
+    expectJavaReadable(fixture('tagger-edited-v016', 'observations.csv'));
+    expectJavaReadable(fixture('uploader-empty-v016', 'observations.csv'));
   });
 });

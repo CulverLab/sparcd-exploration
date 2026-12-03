@@ -161,6 +161,7 @@ Feature: Upload and publish a batch
     Then a placeholder observations table is written alongside the media table
     And the upload metadata records that none of its images carry a species
     And each blank row's observation ID is the path-relative filename followed by ":0"
+    And the Java app can read every row of the observations table
     # The uploader has no tagging surface at all; every upload it makes is
     # untagged by construction.
 
