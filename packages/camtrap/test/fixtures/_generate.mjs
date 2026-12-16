@@ -62,6 +62,7 @@ const obs = (o) => {
   r[8] = o.sci;
   r[9] = String(o.count);
   r[10] = '0'; // count_new
+  r[18] = '1.0'; // classification_confidence
   r[19] = o.comments ?? '';
   // Optional unrelated columns (used by the survivor row to prove preservation).
   if (o.extra) for (const [i, v] of Object.entries(o.extra)) r[Number(i)] = v;
@@ -77,6 +78,9 @@ const blankObs = (id, mediaId, ts) => {
   r[4] = ts;
   r[5] = 'blank';
   r[6] = 'false';
+  r[9] = '0';
+  r[10] = '0';
+  r[18] = '1.0';
   return r;
 };
 
@@ -150,8 +154,8 @@ writeFileSync(join(webDir, 'UploadMeta.json'),
 //
 // "empty" refers to the species columns, not the file: the uploader writes one
 // observation row per media file at upload time (observation_id = filename,
-// matching sparcd-web's `create_observation_data`), with scientific_name/count/
-// count_new left blank since nothing has been identified. media.csv carries the
+// matching sparcd-web's `create_observation_data`), with scientific_name blank
+// and a count of 0 since nothing has been identified. media.csv carries the
 // per-image capture timestamp in col 4 (also used as the observation row's
 // timestamp): the uploader is the writer-of-record for capture time and stamps
 // the DST-corrected full-ISO UTC instant at upload.
@@ -163,7 +167,10 @@ const placeholderObs = (k, name, ts) => {
   r[3] = k;
   r[4] = ts;
   r[6] = 'false'; // camera_setup
-  // 8 scientific_name, 9 count, 10 count_new intentionally left blank.
+  r[9] = '0'; // count
+  r[10] = '0'; // count_new
+  r[18] = '1.0'; // classification_confidence
+  // 8 scientific_name intentionally left blank.
   return r;
 };
 

@@ -45,7 +45,7 @@ export type Observation = {
   timestamp: string; // ISO; v016 observation timestamp column
   observationType: 'animal' | 'blank'; // "blank" = no species identified yet
   scientificName: string;
-  count?: number; // undefined → column written blank (no species identified)
+  count?: number; // undefined → written as 0 (no species identified)
   tags: string; // concatenated [PREFIX:value] markers
   classifiedBy?: string;
   classificationTimestamp?: string; // ISO; when the original identification was made
@@ -144,11 +144,15 @@ export function serializeMedia(media: Media[]): string {
     .join('');
 }
 
+// The Java app parses these three columns as numbers. A blank one throws, and
+// every upload after that one disappears from its list. These are the values
+// Java and SPARC'd web write.
+const NUMBER_DEFAULTS = { count: '0', countNew: '0', classificationConfidence: '1.0' } as const;
+
 /**
- * Serialize `observations.csv`, v016 20-column shape. `count` (and its
- * `count_new` companion) is written blank when `o.count` is `undefined` — the
- * shape an upload-time placeholder row carries before any species is
- * identified. An empty `observations` array still serializes to `''`.
+ * Serialize `observations.csv`, v016 20-column shape. An upload-time
+ * placeholder row, before any species is identified, has a count of 0. An empty
+ * `observations` array still serializes to `''`.
  */
 export function serializeObservations(observations: Observation[]): string {
   if (observations.length === 0) return '';
@@ -164,8 +168,8 @@ export function serializeObservations(observations: Observation[]): string {
         'false', // 6  camera_setup
         '', // 7  taxon_id
         o.scientificName, // 8  scientific_name
-        o.count !== undefined ? String(o.count) : '', // 9  count
-        o.count !== undefined ? '0' : '', // 10 count_new
+        String(o.count ?? NUMBER_DEFAULTS.count), // 9  count
+        NUMBER_DEFAULTS.countNew, // 10 count_new
         '', // 11 life_stage
         '', // 12 sex
         '', // 13 behaviour
@@ -173,7 +177,7 @@ export function serializeObservations(observations: Observation[]): string {
         '', // 15 classification_method
         o.classifiedBy ?? '', // 16 classified_by
         o.classificationTimestamp ?? '', // 17 classification_timestamp
-        '', // 18 classification_confidence
+        NUMBER_DEFAULTS.classificationConfidence, // 18 classification_confidence
         o.tags, // 19 comments ([COMMONNAME:…])
       ]),
     )
@@ -649,11 +653,28 @@ export const defaultObservationId = (mediaId: string, index: number): string =>
 // is considered "species present".
 const positiveCount = (o: ObservationInput): boolean => o.count > 0;
 
+/**
+ * Fill the blank cells of a rebuilt row: the ones that describe the image come
+ * from the rows it already has, the numeric ones get `NUMBER_DEFAULTS`.
+ */
+function fillBlanks(row: string[], imageRows: string[][]): void {
+  const fill = (col: number, value: string) => {
+    if (!row[col]?.trim()) row[col] = value;
+  };
+  const fromImage = (col: number) => imageRows.map((r) => r[col] ?? '').find((v) => v.trim()) ?? '';
+  fill(OBS_COL.sequenceId, fromImage(OBS_COL.sequenceId));
+  fill(OBS_COL.cameraSetup, fromImage(OBS_COL.cameraSetup) || 'false');
+  fill(OBS_COL.count, NUMBER_DEFAULTS.count);
+  fill(OBS_COL.countNew, NUMBER_DEFAULTS.countNew);
+  fill(OBS_COL.classificationConfidence, NUMBER_DEFAULTS.classificationConfidence);
+}
+
 function buildObservationRow(
   edit: MediaEdit,
   o: ObservationInput,
   observationId: string,
   timestamp: string,
+  imageRows: string[][],
   existingRow?: string[],
 ): string[] {
   const template = existingRow ?? o.restorationRow;
@@ -663,10 +684,9 @@ function buildObservationRow(
   row[OBS_COL.mediaId] = edit.mediaId;
   row[OBS_COL.timestamp] = timestamp;
   row[OBS_COL.observationType] = 'animal';
-  row[OBS_COL.cameraSetup] = 'false';
   row[OBS_COL.scientificName] = o.scientificName;
   row[OBS_COL.count] = String(o.count);
-  row[OBS_COL.countNew] = '0';
+  fillBlanks(row, imageRows);
   const knownPrefixes = new Set(['COMMONNAME', 'REQUESTED_SPECIES', 'CORRECTED_FROM', 'REMOVED', 'REVIEWED_BY', 'REVIEWED_AT', 'REVIEW_REVERSED_BY', 'REVIEW_REVERSED_AT']);
   const preservedMarkers = parseTagMarkers(template?.[OBS_COL.comments] ?? '').filter(
     (marker) => !knownPrefixes.has(marker.prefix),
@@ -684,14 +704,14 @@ function buildObservationRow(
   return row;
 }
 
-function buildBlankObservationRow(edit: MediaEdit, observationId: string, timestamp: string): string[] {
+function buildBlankObservationRow(edit: MediaEdit, observationId: string, timestamp: string, imageRows: string[][]): string[] {
   const row = new Array<string>(OBS_COLUMN_COUNT).fill('');
   row[OBS_COL.observationId] = observationId;
   row[OBS_COL.deploymentId] = edit.deploymentId;
   row[OBS_COL.mediaId] = edit.mediaId;
   row[OBS_COL.timestamp] = timestamp;
   row[OBS_COL.observationType] = 'blank';
-  row[OBS_COL.cameraSetup] = 'false';
+  fillBlanks(row, imageRows);
   row[OBS_COL.comments] = buildObservationComments({ removedSpecies: edit.removedSpecies });
   return row;
 }
@@ -793,11 +813,11 @@ export function mergeObservations(
           (row) => !used.has(row) && isAnimalRow(row) && row[OBS_COL.scientificName] === o.scientificName,
         );
         if (prior) used.add(prior);
-        return buildObservationRow(e, o, genId(e.mediaId, i), timeFor(prior ?? o.restorationRow), prior);
+        return buildObservationRow(e, o, genId(e.mediaId, i), timeFor(prior ?? o.restorationRow), existing, prior);
       });
     built.set(
       e.mediaId,
-      positive.length > 0 ? positive : [buildBlankObservationRow(e, genId(e.mediaId, 0), timeFor())],
+      positive.length > 0 ? positive : [buildBlankObservationRow(e, genId(e.mediaId, 0), timeFor(), existing)],
     );
   }
 

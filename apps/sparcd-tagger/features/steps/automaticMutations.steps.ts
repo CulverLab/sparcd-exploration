@@ -12,6 +12,15 @@ Then('the stored removal retains a blank slot and its provenance', async ({ s3 }
   const rows = parseCsvRows(s3.text(BUCKET, `${PREFIX_A}observations.csv`)).filter(row => row[OBS_COL.mediaId] === `${PREFIX_A}IMG001.JPG`);
   expect(rows).toHaveLength(1); expect(rows[0][OBS_COL.scientificName]).toBe(''); expect(rows[0][OBS_COL.comments]).toContain('REMOVED');
 });
+// Java parses these columns as numbers and throws on a blank one.
+Then('the Java app can read the stored rows of {string}', async ({ s3 }, name: string) => {
+  const rows = parseCsvRows(s3.text(BUCKET, `${PREFIX_A}observations.csv`)).filter(row => row[OBS_COL.mediaId] === `${PREFIX_A}${name}`);
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row[OBS_COL.count]).toMatch(/^\d+$/); expect(row[OBS_COL.countNew]).toMatch(/^\d+$/);
+    expect(row[OBS_COL.classificationConfidence]).toMatch(/^\d+(\.\d+)?$/);
+  }
+});
 Then('its original species and identifier are restored', async ({ s3, scratch }) => {
   const original = scratch.originalSpecies as ReturnType<typeof parseObservations>[number];
   const row = parseObservations(s3.text(BUCKET, `${PREFIX_A}observations.csv`)).find(row => row.mediaId === original.mediaId)!;
